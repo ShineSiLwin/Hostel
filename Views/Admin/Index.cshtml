@@ -1,0 +1,180 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin Dashboard";
+}
+
+<!-- Summary Statistics Widgets -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center">
+            <div class="stat-widget">
+                <div class="stat-icon total">
+                    <i class="bi bi-person-fill"></i>
+                </div>
+                <div>
+                    <span class="text-secondary small d-block">TOTAL REQUESTS</span>
+                    <strong class="text-white fs-4">@Model.CheckIns.Count</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center">
+            <div class="stat-widget">
+                <div class="stat-icon pending">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+                <div>
+                    <span class="text-secondary small d-block">PENDING</span>
+                    <strong class="text-white fs-4">@Model.TotalPending</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center">
+            <div class="stat-icon accepted">
+                <i class="bi bi-check-circle-fill"></i>
+            </div>
+            <div class="ms-3">
+                <span class="text-secondary small d-block">ACCEPTED</span>
+                <strong class="text-white fs-4">@Model.TotalAccepted</strong>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center">
+            <div class="stat-icon rejected">
+                <i class="bi bi-x-circle-fill"></i>
+            </div>
+            <div class="ms-3">
+                <span class="text-secondary small d-block">REJECTED</span>
+                <strong class="text-white fs-4">@Model.TotalRejected</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="glass-card">
+    <!-- Filter Date Panel -->
+    <div class="row align-items-center mb-4">
+        <div class="col-md-6">
+            <h2 class="gradient-text mb-1">Daily Check-In Report</h2>
+            <p class="text-secondary mb-0">View and approve student check-ins for the selected date</p>
+        </div>
+        <div class="col-md-6 text-md-end mt-3 mt-md-0">
+            <form method="get" class="d-inline-flex gap-2 justify-content-md-end align-items-center">
+                <label for="date" class="text-secondary fw-semibold mb-0 me-1">Date:</label>
+                <input type="date" id="date" name="date" class="form-control glass-input" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" onchange="this.form.submit()" style="width: auto;" />
+            </form>
+        </div>
+    </div>
+
+    @if (!Model.CheckIns.Any())
+    {
+        <div class="alert alert-glass alert-glass-warning text-center py-4" role="alert">
+            <i class="bi bi-exclamation-circle-fill fs-3 mb-2 d-block text-warning"></i>
+            <h5>No Check-In Logs</h5>
+            <p class="mb-0 text-secondary">No check-in requests submitted for @Model.SelectedDate.ToString("MMMM dd, yyyy").</p>
+        </div>
+    }
+    else
+    {
+        <div class="glass-table-container">
+            <table class="glass-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Academic Info</th>
+                        <th>Check-in Time</th>
+                        <th>Coordinates & Distance</th>
+                        <th>Status</th>
+                        <th>Action Remarks & Approvals</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.CheckIns)
+                    {
+                        <tr>
+                            <td>
+                                <strong class="text-white d-block">@item.StudentName</strong>
+                                <span class="text-muted small">&#64;@item.Username</span>
+                            </td>
+                            <td>
+                                <span class="text-white small d-block">Roll: @item.RollNo</span>
+                                <span class="text-secondary small">Year: @item.Year</span>
+                            </td>
+                            <td>
+                                <span class="text-white">@item.CheckInTime.ToString("hh:mm:ss tt")</span>
+                            </td>
+                            <td>
+                                <div class="small">
+                                    <span class="text-muted">Lat/Lng:</span> <code class="text-gradient-purple">@item.Latitude.ToString("F5"), @item.Longitude.ToString("F5")</code>
+                                </div>
+                                <div class="mt-1 small">
+                                    <span class="text-muted">Distance:</span> <strong class="text-white">@item.DistanceFromTargetMeters.ToString("F1") meters</strong>
+                                </div>
+                            </td>
+                            <td>
+                                @if (item.Status == "Accepted")
+                                {
+                                    <span class="badge-status badge-accepted">
+                                        <i class="bi bi-check-circle-fill"></i> Accepted
+                                    </span>
+                                }
+                                else if (item.Status == "Rejected")
+                                {
+                                    <span class="badge-status badge-rejected">
+                                        <i class="bi bi-x-circle-fill"></i> Rejected
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge-status badge-pending">
+                                        <i class="bi bi-hourglass-split"></i> Pending
+                                    </span>
+                                }
+                            </td>
+                            <td>
+                                @if (item.Status == "Pending")
+                                {
+                                    <div class="p-2 rounded bg-black bg-opacity-25 border border-secondary-subtle">
+                                        <form method="post" style="display:inline-block;" class="w-100">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.CheckInId" />
+                                            <input type="hidden" name="date" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" />
+                                            
+                                            <div class="mb-2">
+                                                <input type="text" name="adminNote" class="form-control form-control-sm glass-input w-100 py-1" style="font-size:0.8rem;" placeholder="Add approval remarks..." />
+                                            </div>
+                                            
+                                            <div class="d-flex gap-1">
+                                                <button type="submit" asp-action="Approve" class="btn btn-success-custom w-50 btn-sm">
+                                                    <i class="bi bi-check-lg"></i> Accept
+                                                </button>
+                                                <button type="submit" asp-action="Reject" class="btn btn-danger-custom w-50 btn-sm">
+                                                    <i class="bi bi-x-lg"></i> Reject
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                }
+                                else
+                                {
+                                    @if (!string.IsNullOrEmpty(item.AdminNote))
+                                    {
+                                        <span class="text-secondary small"><i class="bi bi-chat-left-text me-1"></i> @item.AdminNote</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small italic">No remarks provided</span>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,102 @@
+@model AdminSettingsViewModel
+@{
+    ViewData["Title"] = "Geofence Settings";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="glass-card">
+            <h2 class="gradient-text mb-1">Geofence Controls</h2>
+            <p class="text-secondary mb-4">Set the reference geolocation and proximity radius for student check-ins</p>
+
+            <form asp-action="Settings" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="TargetLatitude" class="form-label text-secondary fw-semibold">Target Latitude</label>
+                    <input asp-for="TargetLatitude" id="txtLat" class="form-control glass-input w-100" placeholder="e.g. 16.866100" />
+                    <span asp-validation-for="TargetLatitude" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="TargetLongitude" class="form-label text-secondary fw-semibold">Target Longitude</label>
+                    <input asp-for="TargetLongitude" id="txtLng" class="form-control glass-input w-100" placeholder="e.g. 96.195100" />
+                    <span asp-validation-for="TargetLongitude" class="text-danger"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="RadiusMeters" class="form-label text-secondary fw-semibold">Proximity Radius (Meters)</label>
+                    <input asp-for="RadiusMeters" class="form-control glass-input w-100" placeholder="300" />
+                    <span asp-validation-for="RadiusMeters" class="text-danger"></span>
+                </div>
+
+                <div class="d-flex flex-column gap-2 mt-4">
+                    <button type="button" class="btn btn-secondary-custom w-100 py-2" onclick="getCurrentAdminLocation()">
+                        <i class="bi bi-geo-fill me-1 text-gradient-purple"></i> Capture Current Coordinates
+                    </button>
+                    
+                    <button type="submit" class="btn btn-primary-custom w-100 py-2">
+                        <i class="bi bi-save-fill me-1"></i> Save Geofence Parameters
+                    </button>
+                </div>
+            </form>
+            
+            <div id="settingsFeedback" class="mt-3 text-center small text-secondary d-none">
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function getCurrentAdminLocation() {
+            const feedback = document.getElementById("settingsFeedback");
+            feedback.classList.remove("d-none");
+            feedback.innerHTML = '<span class="text-info"><i class="bi bi-hourglass-split me-1"></i> Requesting current GPS location...</span>';
+
+            if (!navigator.geolocation) {
+                feedback.innerHTML = '<span class="text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> Geolocation is not supported by your browser.</span>';
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    document.getElementById("txtLat").value = lat.toFixed(6);
+                    document.getElementById("txtLng").value = lng.toFixed(6);
+
+                    feedback.innerHTML = '<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i> Captured coordinates successfully! Click "Save" to apply.</span>';
+                    
+                    // Fade out feedback after 4 seconds
+                    setTimeout(() => {
+                        feedback.classList.add("d-none");
+                    }, 4000);
+                },
+                function(error) {
+                    let msg = "Could not capture location.";
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            msg = "Location permission denied by user.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            msg = "GPS location coordinates are unavailable.";
+                            break;
+                        case error.TIMEOUT:
+                            msg = "GPS signal request timed out.";
+                            break;
+                    }
+                    feedback.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> ${msg}</span>`;
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+    </script>
+}

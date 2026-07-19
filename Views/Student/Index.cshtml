@@ -1,0 +1,198 @@
+@{
+    ViewData["Title"] = "Student Check-In";
+    CheckIn? todayCheckIn = ViewBag.TodayCheckIn as CheckIn;
+    double radius = ViewBag.Radius;
+}
+
+@using Hostel.Models.Db
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="glass-card text-center py-5">
+            <h1 class="gradient-text mb-2">Daily Check-In</h1>
+            <p class="text-secondary mb-4">Proximity Range Allowed: <span class="text-gradient-purple fw-semibold">@radius meters</span></p>
+
+            <div id="checkInArea">
+                @if (todayCheckIn == null)
+                {
+                    <div class="checkin-btn-container">
+                        <button type="button" id="btnCheckIn" class="checkin-circle-btn pulse-effect" onclick="startCheckInProcess()">
+                            <i class="bi bi-geo-alt-fill fs-1 mb-1"></i>
+                            <span class="btn-text">CHECK IN</span>
+                            <div class="btn-glow"></div>
+                        </button>
+                    </div>
+
+                    <div id="statusMessage" class="mt-4 text-secondary">
+                        Click the button above to capture your coordinates and submit check-in.
+                    </div>
+                    
+                    <div id="coordsPanel" class="mt-3 p-3 rounded bg-black bg-opacity-25 border border-secondary-subtle d-none">
+                        <div class="row">
+                            <div class="col-6 text-start">
+                                <span class="text-muted d-block small">LATITUDE</span>
+                                <strong id="lblLat" class="text-gradient-purple">-</strong>
+                            </div>
+                            <div class="col-6 text-start border-start border-secondary-subtle">
+                                <span class="text-muted d-block small">LONGITUDE</span>
+                                <strong id="lblLong" class="text-gradient-purple">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="my-5">
+                        <div class="mx-auto mb-4" style="width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3rem; 
+                            @(todayCheckIn.Status == "Accepted" ? "background: rgba(16, 185, 129, 0.1); color: var(--status-accepted); border: 2px solid var(--status-accepted);" : 
+                              todayCheckIn.Status == "Rejected" ? "background: rgba(239, 68, 68, 0.1); color: var(--status-rejected); border: 2px solid var(--status-rejected);" : 
+                              "background: rgba(245, 158, 11, 0.1); color: var(--status-pending); border: 2px solid var(--status-pending);")">
+                            
+                            @if (todayCheckIn.Status == "Accepted")
+                            {
+                                <i class="bi bi-check-lg"></i>
+                            }
+                            else if (todayCheckIn.Status == "Rejected")
+                            {
+                                <i class="bi bi-x-lg"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-hourglass-split"></i>
+                            }
+                        </div>
+
+                        <h3 class="text-white fw-bold mb-2">Checked In for Today</h3>
+                        
+                        <div class="mb-3">
+                            @if (todayCheckIn.Status == "Accepted")
+                            {
+                                <span class="badge-status badge-accepted">Accepted</span>
+                            }
+                            else if (todayCheckIn.Status == "Rejected")
+                            {
+                                <span class="badge-status badge-rejected">Rejected</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status badge-pending">Pending Approval</span>
+                            }
+                        </div>
+
+                        <p class="text-secondary small">
+                            Time: @todayCheckIn.CheckInTime.ToString("hh:mm tt") | Date: @todayCheckIn.Date.ToString("MMMM dd, yyyy")
+                        </p>
+                        
+                        @if (!string.IsNullOrEmpty(todayCheckIn.AdminNote))
+                        {
+                            <div class="mt-3 p-3 rounded alert-glass alert-glass-warning">
+                                <span class="small d-block text-muted text-start mb-1 fw-bold">ADMIN REMARK</span>
+                                <p class="mb-0 text-start">@todayCheckIn.AdminNote</p>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function startCheckInProcess() {
+            const btn = document.getElementById("btnCheckIn");
+            const btnText = btn.querySelector(".btn-text");
+            const statusMsg = document.getElementById("statusMessage");
+            const coordsPanel = document.getElementById("coordsPanel");
+            const lblLat = document.getElementById("lblLat");
+            const lblLong = document.getElementById("lblLong");
+
+            // Disable button and show locating state
+            btn.classList.add("loading");
+            btn.classList.remove("pulse-effect");
+            btn.disabled = true;
+            btnText.innerText = "LOCATING...";
+            statusMsg.innerHTML = '<span class="text-info"><i class="bi bi-geo-alt-fill me-1"></i> Requesting GPS access...</span>';
+
+            if (!navigator.geolocation) {
+                showError("Geolocation is not supported by your browser.");
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    // Display coordinates
+                    lblLat.innerText = lat.toFixed(6);
+                    lblLong.innerText = lng.toFixed(6);
+                    coordsPanel.classList.remove("d-none");
+
+                    btnText.innerText = "SUBMITTING...";
+                    statusMsg.innerHTML = '<span class="text-gradient-purple"><i class="bi bi-cloud-arrow-up-fill me-1"></i> Submitting to server...</span>';
+
+                    // Post coordinates via AJAX
+                    fetch('@Url.Action("CheckIn", "Student")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({
+                            latitude: lat,
+                            longitude: lng
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            statusMsg.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i> ${data.message}</span>`;
+                            setTimeout(() => {
+                                window.location.reload();
+                            }, 2000);
+                        } else {
+                            showError(data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showError("An error occurred during check-in submission.");
+                    });
+                },
+                function(error) {
+                    let msg = "Could not retrieve location.";
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            msg = "Location permission denied. Please allow access to check-in.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            msg = "Location information is unavailable.";
+                            break;
+                        case error.TIMEOUT:
+                            msg = "Location request timed out. Please try again.";
+                            break;
+                    }
+                    showError(msg);
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        function showError(msg) {
+            const btn = document.getElementById("btnCheckIn");
+            const btnText = btn.querySelector(".btn-text");
+            const statusMsg = document.getElementById("statusMessage");
+
+            btn.classList.remove("loading");
+            btn.classList.add("pulse-effect");
+            btn.disabled = false;
+            btnText.innerText = "RETRY";
+            statusMsg.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> ${msg}</span>`;
+        }
+    </script>
+}

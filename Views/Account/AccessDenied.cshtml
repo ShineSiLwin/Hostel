@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="auth-container text-center">
+    <div class="glass-card py-5">
+        <i class="bi bi-shield-slash-fill text-danger mb-4" style="font-size: 5rem; display: block;"></i>
+        <h1 class="gradient-text mb-3">Access Denied</h1>
+        <p class="text-secondary fs-5 mb-4">
+            You do not have the required permissions to access this page.
+        </p>
+        <a href="javascript:history.back()" class="btn btn-secondary-custom me-2">
+            <i class="bi bi-arrow-left"></i> Go Back
+        </a>
+        <a asp-controller="Account" asp-action="Login" class="btn btn-primary-custom">
+            <i class="bi bi-house-door"></i> Home
+        </a>
+    </div>
+</div>
